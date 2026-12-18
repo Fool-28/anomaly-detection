@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anomaly Detection — Model Comparison</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0d1117; color: #c9d1d9; padding: 20px;
+        }
+        h1 { font-size: 20px; font-weight: 600; color: #e6edf3; margin-bottom: 4px; }
+        .subtitle { font-size: 13px; color: #8b949e; margin-bottom: 16px; }
+
+        /* ── info banner ── */
+        .info-banner {
+            background: #161b22; border: 1px solid #30363d; border-radius: 8px;
+            padding: 12px 16px; margin-bottom: 16px; font-size: 12px; line-height: 1.6;
+        }
+        .info-banner strong { color: #e6edf3; }
+        .info-banner span { color: #8b949e; }
+        .model-description { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 6px; }
+        .model-description .md-item { display: flex; align-items: center; gap: 6px; }
+        .legend-square { width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex-shrink: 0; }
+
+        /* ── status bar ── */
+        .status-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 16px; }
+        .stat-card {
+            background: #161b22; border: 1px solid #30363d; border-radius: 8px;
+            padding: 12px; text-align: center;
+        }
+        .stat-card .val { font-size: 24px; font-weight: 700; line-height: 1.2; }
+        .stat-card .lbl { font-size: 10px; color: #8b949e; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
+        .stat-card .sub { font-size: 10px; color: #484f58; margin-top: 2px; }
+
+        /* ── model table ── */
+        .panel {
+            background: #161b22; border: 1px solid #30363d; border-radius: 8px;
+            padding: 14px; margin-bottom: 16px; overflow-x: auto;
+        }
+        .panel h2 { font-size: 12px; color: #8b949e; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th { color: #8b949e; font-weight: 500; padding: 6px 10px; border-bottom: 2px solid #21262d; text-align: center; }
+        th:first-child { text-align: left; }
+        td { padding: 6px 10px; border-bottom: 1px solid #21262d; text-align: center; }
+        td:first-child { text-align: left; font-weight: 500; font-size: 12px; }
+        .color-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; vertical-align: middle; }
+
+        /* ── charts ── */
+        .chart-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 16px; }
+        .chart-card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 12px; }
+        .chart-card .card-header {
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;
+        }
+        .chart-card .card-header h2 { font-size: 14px; font-weight: 600; }
+        .chart-card .card-header .alert-badge {
+            font-size: 10px; padding: 2px 8px; border-radius: 10px; font-weight: 600;
+        }
+        .alert-active { background: #4e1b1b; color: #f85149; }
+        .alert-clear { background: #1b4123; color: #3fb950; }
+        .chart-card canvas { width: 100% !important; height: 160px !important; }
+        .chart-legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; font-size: 10px; color: #8b949e; }
+        .chart-legend span { display: flex; align-items: center; gap: 4px; }
+        .model-toggles { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+        .toggle-btn {
+            font-size: 10px; padding: 2px 8px; border-radius: 10px; border: 1px solid #30363d;
+            background: #0d1117; color: #8b949e; cursor: pointer; transition: all 0.15s;
+        }
+        .toggle-btn:hover { border-color: #58a6ff; }
+        .toggle-btn.active { border-color: currentColor; color: #e6edf3; font-weight: 600; }
+        .toggle-btn.inactive { opacity: 0.35; }
+
+        /* ── alert reasons ── */
+        .alert-reason {
+            margin-top: 6px; padding: 6px 8px; background: #0d1117; border-radius: 4px;
+            font-size: 10px; line-height: 1.5;
+        }
+        .alert-reason .ar-item { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+        .alert-reason .ar-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+        .alert-reason .ar-label { color: #8b949e; }
+        .alert-reason .ar-why { color: #e6edf3; }
+        .alert-reason .ar-clear { color: #3fb950; }
+
+        /* ── bottom row ── */
+        .bottom-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        .metric-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+        .metric-cell { background: #0d1117; border-radius: 4px; padding: 4px; text-align: center; }
+        .metric-cell .mv { font-size: 13px; font-weight: 600; }
+        .metric-cell .ml { font-size: 9px; color: #8b949e; text-transform: uppercase; }
+        .incident-list { max-height: 300px; overflow-y: auto; }
+        .incident {
+            display: flex; align-items: center; gap: 8px;
+            padding: 5px 8px; margin: 2px 0; background: #0d1117;
+            border-radius: 4px; font-size: 11px; border-left: 3px solid #f85149;
+        }
+        .inc-badge { font-size: 9px; padding: 1px 5px; border-radius: 8px; font-weight: 600; white-space: nowrap; }
+        .inc-svc { font-weight: 600; min-width: 50px; }
+        .inc-model-name { font-size: 10px; color: #8b949e; }
+        .inc-ts { font-size: 9px; color: #484f58; margin-left: auto; }
+        .empty { color: #484f58; text-align: center; padding: 16px; font-size: 12px; }
+
+        @media (max-width: 1000px) {
+            .chart-grid { grid-template-columns: 1fr; }
+            .bottom-row { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <h1>Anomaly Detection</h1>
+    <div class="subtitle">Real-time comparison of 4 detectors on simulated production metrics</div>
+
+    <!-- Info banner -->
+    <div class="info-banner">
+        <strong>How it works:</strong>
+        <span>3 simulated services emit 5 metrics every 10 seconds. Each point is scored by 4 detectors. When a detector's score exceeds its threshold (dashed line), it alerts. After <strong>3 consecutive alerts</strong> an incident is <strong>opened</strong>; after <strong>12 normal points</strong> it's <strong>resolved</strong>.</span>
+        <div class="model-description">
+            <div class="md-item"><span class="legend-square" style="background:#f85149"></span> <strong>Autoencoder</strong> <span>— reconstruction error from a neural network trained on normal data. Catches everything but has more false positives.</span></div>
+            <div class="md-item"><span class="legend-square" style="background:#58a6ff"></span> <strong>3-Sigma</strong> <span>— how many standard deviations any metric is from its normal mean. Precise but misses night-time spikes.</span></div>
+            <div class="md-item"><span class="legend-square" style="background:#3fb950"></span> <strong>Isolation Forest</strong> <span>— how quickly a point can be isolated by random splits. Misses bursts in a single metric.</span></div>
+            <div class="md-item"><span class="legend-square" style="background:#d29922"></span> <strong>Rolling Z</strong> <span>— deviation from the last 5 minutes. Adapts to drift but also adapts to real problems.</span></div>
+        </div>
+    </div>
+
+    <!-- Status bar -->
+    <div class="status-bar" id="statusBar"></div>
+
+    <!-- Model comparison table -->
+    <div class="panel">
+        <h2>Live Performance (since dashboard started)</h2>
+        <div id="modelTable"><div class="empty">Waiting for data...</div></div>
+    </div>
+
+    <!-- Charts -->
+    <div class="chart-grid" id="chartGrid"></div>
+
+    <!-- Bottom row -->
+    <div class="bottom-row">
+        <div class="panel">
+            <h2>Latest Metrics</h2>
+            <div id="rawMetrics"><div class="empty">Waiting...</div></div>
+        </div>
+        <div class="panel">
+            <h2>Recent Incidents</h2>
+            <div class="subtitle" style="font-size:10px;margin-bottom:6px">
+                🟢 <strong>Resolved</strong> = returned to normal for 2+ minutes &nbsp;|&nbsp;
+                🔴 <strong>Open</strong> = currently alerting
+            </div>
+            <div class="incident-list" id="incidentList"><div class="empty">No incidents yet</div></div>
+        </div>
+    </div>
+
+    <script>
+    const MODELS = ["autoencoder", "isolation_forest", "static_3sigma", "rolling_zscore"];
+    const MODEL_LABELS = { autoencoder: "Autoencoder", isolation_forest: "Iso. Forest", static_3sigma: "3-Sigma", rolling_zscore: "Rolling Z" };
+    const MODEL_FULL = { autoencoder: "Autoencoder", isolation_forest: "Isolation Forest", static_3sigma: "3-Sigma", rolling_zscore: "Rolling Z-Score" };
+    const MODEL_COLORS = { autoencoder: "#f85149", isolation_forest: "#3fb950", static_3sigma: "#58a6ff", rolling_zscore: "#d29922" };
+    const METRIC_LABELS = { request_rate: "Req/s", latency_ms: "Lat(ms)", cpu_pct: "CPU%", memory_pct: "Mem%", error_rate: "Err%" };
+    const SERVICES = ["checkout", "search", "auth"];
+    const charts = {};
+    const modelVisible = {};  // svc -> { modelName: bool }
+
+    function toggleModel(svc, name) {
+        modelVisible[svc][name] = !modelVisible[svc][name];
+        const btn = document.querySelector(`#toggles-${svc} [data-model="${name}"]`);
+        if (btn) {
+            btn.classList.toggle("active", modelVisible[svc][name]);
+            btn.classList.toggle("inactive", !modelVisible[svc][name]);
+        }
+        const idx = MODELS.indexOf(name);
+        const chart = charts[svc];
+        if (chart) {
+            chart.data.datasets[idx].hidden = !modelVisible[svc][name];
+            chart.update("none");
+        }
+    }
+
+    function init() {
+        const grid = document.getElementById("chartGrid");
+        for (const svc of SERVICES) {
+            const div = document.createElement("div");
+            div.className = "chart-card";
+            div.id = `card-${svc}`;
+            div.innerHTML = `
+                <div class="card-header">
+                    <h2>${svc}</h2>
+                    <span class="alert-badge alert-clear" id="badge-${svc}">● Normal</span>
+                </div>
+                <canvas id="chart-${svc}"></canvas>
+                <div class="model-toggles" id="toggles-${svc}"></div>
+                <div class="chart-legend" id="legend-${svc}"></div>
+                <div class="alert-reason" id="reason-${svc}"></div>
+            `;
+            grid.appendChild(div);
+
+            const ctx = document.getElementById(`chart-${svc}`).getContext("2d");
+            const datasets = MODELS.map(name => ({
+                label: MODEL_FULL[name],
+                data: [],
+                backgroundColor: MODEL_COLORS[name] + "88",
+                borderColor: MODEL_COLORS[name],
+                pointRadius: 1.5,
+                pointHoverRadius: 4,
+                showLine: true,
+                tension: 0.15,
+                borderWidth: 1.5,
+                fill: false,
+            }));
+            // Single threshold line at 1.0 (all scores are normalized)
+            datasets.push({
+                label: "Threshold (1.0)",
+                data: [],
+                borderColor: "#8b949e",
+                borderDash: [4, 4],
+                pointRadius: 0,
+                showLine: true,
+                borderWidth: 1.5,
+                fill: false,
+            });
+            charts[svc] = new Chart(ctx, {
+                type: "scatter",
+                data: { datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    plugins: { legend: { display: false }, tooltip: { mode: "index", intersect: false } },
+                    scales: {
+                        x: { ticks: { color: "#484f58", maxTicksLimit: 6, font: { size: 9 } }, grid: { color: "#21262d" } },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: "#21262d" },
+                            ticks: { color: "#484f58", font: { size: 9 }, callback: v => v.toFixed(1) + "×" },
+                            title: { display: true, text: "× threshold", color: "#484f58", font: { size: 9 } },
+                        },
+                    },
+                },
+            });
+
+            document.getElementById(`legend-${svc}`).innerHTML = MODELS.map(n =>
+                `<span><span class="legend-square" style="background:${MODEL_COLORS[n]};width:8px;height:8px;border-radius:50%"></span>${MODEL_FULL[n]}</span>`
+            ).join("") + `<span><span style="border-bottom:1px dashed #8b949e;width:14px;display:inline-block"></span> Threshold (1.0)</span>`;
+
+            // Build toggle buttons
+            modelVisible[svc] = {};
+            const togglesEl = document.getElementById(`toggles-${svc}`);
+            togglesEl.innerHTML = MODELS.map(n => `
+                <button class="toggle-btn active" data-model="${n}" data-svc="${svc}"
+                    style="border-color:${MODEL_COLORS[n]}44;color:${MODEL_COLORS[n]}"
+                    onclick="toggleModel('${svc}','${n}')">
+                    ${MODEL_FULL[n]}
+                </button>
+            `).join("");
+            MODELS.forEach(n => { modelVisible[svc][n] = true; });
+        }
+    }
+
+    function updateStatus(data) {
+        if (!data) return;
+        let totalAlerts = 0;
+        const counts = {};
+        for (const pt of Object.values(data.latest || {})) {
+            for (const [m, a] of Object.entries(pt.anomalies || {})) {
+                if (a) { totalAlerts++; counts[m] = (counts[m] || 0) + 1; }
+            }
+        }
+        const sum = Object.entries(counts).map(([m, c]) => `${MODEL_LABELS[m]}: ${c}`).join(" · ") || "None";
+        document.getElementById("statusBar").innerHTML = `
+            <div class="stat-card"><div class="val" style="color:#58a6ff">${data.events}</div><div class="lbl">Events</div><div class="sub">${(data.events_per_sec||0).toFixed(1)}/s</div></div>
+            <div class="stat-card"><div class="val" style="color:${totalAlerts > 0 ? '#f85149' : '#3fb950'}">${totalAlerts}</div><div class="lbl">Active Alerts</div><div class="sub">${sum}</div></div>
+            <div class="stat-card"><div class="val" style="color:#d29922">${data.total_incidents||0}</div><div class="lbl">Total Incidents</div><div class="sub">${data.open_incidents||0} open</div></div>
+            <div class="stat-card"><div class="val" style="color:#8b949e">${data.services?data.services.length:0}</div><div class="lbl">Services</div><div class="sub">${data.services?data.services.join(", "):""}</div></div>`;
+    }
+
+    function updateModelTable(data) {
+        if (!data || !data.models) return;
+        const rows = MODELS.map(n => {
+            const m = data.models[n];
+            if (!m || (m.tp + m.fp + m.tn + m.fn) === 0) return "";
+            const p = m.precision != null ? (m.precision*100).toFixed(1)+"%" : "—";
+            const r = m.recall != null ? (m.recall*100).toFixed(1)+"%" : "—";
+            return `<tr><td><span class="color-dot" style="background:${MODEL_COLORS[n]}"></span>${MODEL_FULL[n]}</td><td>${p}</td><td>${r}</td><td>${m.tp||0}</td><td>${m.fp||0}</td></tr>`;
+        }).join("");
+        document.getElementById("modelTable").innerHTML = rows
+            ? `<table><tr><th>Model</th><th>Precision</th><th>Recall</th><th>TP</th><th>FP</th></tr>${rows}</table>`
+            : '<div class="empty">Collecting data...</div>';
+    }
+
+    function buildReason(svc, pts) {
+        const el = document.getElementById(`reason-${svc}`);
+        if (!pts.length) { el.innerHTML = ""; return; }
+        const latest = pts[pts.length - 1];
+        const anomalies = latest.anomalies || {};
+        const topM = latest.top_metrics || {};
+        const scores = latest.scores || {};
+        const thresholds = latest.thresholds || {};
+
+        const parts = [];
+        for (const name of MODELS) {
+            if (!anomalies[name]) continue;
+            const score = parseFloat(scores[name]) || 0;
+            const th = parseFloat(thresholds[name]) || 1;
+            const ratio = (score / th).toFixed(1);
+            const metrics = topM[name];
+            const why = metrics && metrics.length
+                ? metrics.join(", ") + " deviated"
+                : `score = ${score.toFixed(2)} (${ratio}x threshold)`;
+            parts.push(`<div class="ar-item">
+                <span class="ar-dot" style="background:${MODEL_COLORS[name]}"></span>
+                <span class="ar-label">${MODEL_FULL[name]}:</span>
+                <span class="ar-why">${why}</span>
+            </div>`);
+        }
+        el.innerHTML = parts.length
+            ? '<strong style="font-size:10px;color:#f85149">Alerting:</strong>' + parts.join("")
+            : '<span class="ar-clear">✓ All models normal</span>';
+    }
+
+    async function poll() {
+        try {
+            const [sum, incs] = await Promise.all([
+                fetch("/api/summary").then(r=>r.json()),
+                fetch("/api/incidents?limit=30").then(r=>r.json())
+            ]);
+            updateStatus(sum);
+            updateModelTable(sum);
+
+            for (const svc of SERVICES) {
+                const resp = await fetch(`/api/series/${svc}?n=300`);
+                if (!resp.ok) continue;
+                const pts = await resp.json();
+                const chart = charts[svc];
+                if (!chart) continue;
+
+                const latest = pts[pts.length - 1];
+                const anyAlert = latest && MODELS.some(n => latest.anomalies?.[n]);
+                const badge = document.getElementById(`badge-${svc}`);
+                if (badge) {
+                    badge.className = `alert-badge ${anyAlert ? "alert-active" : "alert-clear"}`;
+                    badge.textContent = anyAlert ? "● Alert" : "● Normal";
+                }
+
+                buildReason(svc, pts);
+
+                for (let mi = 0; mi < MODELS.length; mi++) {
+                    const name = MODELS[mi];
+                    // Normalize: score / threshold → ratio where 1.0 = threshold
+                    chart.data.datasets[mi].data = pts.map(p => {
+                        const score = parseFloat(String((p.scores||{})[name])) || 0.01;
+                        const th = parseFloat(String((p.thresholds||{})[name])) || 1.0;
+                        return { x: p.ts, y: Math.max(score / th, 0.001) };
+                    });
+                    // Solid color when ratio > 1 (above threshold), transparent otherwise
+                    chart.data.datasets[mi].backgroundColor = pts.map(p => {
+                        const score = parseFloat(String((p.scores||{})[name])) || 0;
+                        const th = parseFloat(String((p.thresholds||{})[name])) || 1.0;
+                        return (score / th) > 1 ? MODEL_COLORS[name] : MODEL_COLORS[name]+"44";
+                    });
+                }
+                // Single threshold line at y=1.0
+                const dsIdx = MODELS.length;
+                if (chart.data.datasets[dsIdx]) {
+                    chart.data.datasets[dsIdx].data = pts.map(p => ({ x: p.ts, y: 1.0 }));
+                }
+                chart.update("none");
+
+                // Raw metrics
+                if (latest && latest.raw) {
+                    let html = "";
+                    for (const s of SERVICES) {
+                        const r2 = await fetch(`/api/series/${s}?n=1`);
+                        const p2 = await r2.json();
+                        const pt = p2[0];
+                        if (!pt||!pt.raw) continue;
+                        html += `<div style="margin-bottom:6px"><strong style="font-size:12px">${s}</strong>
+                            <div class="metric-grid">
+                                ${["request_rate","latency_ms","cpu_pct","memory_pct","error_rate"].map(m =>
+                                    `<div class="metric-cell">
+                                        <div class="mv">${pt.raw[m]!=null?Number(pt.raw[m]).toFixed(m==="error_rate"?4:1):"—"}</div>
+                                        <div class="ml">${METRIC_LABELS[m]||m}</div>
+                                    </div>`
+                                ).join("")}
+                            </div></div>`;
+                    }
+                    document.getElementById("rawMetrics").innerHTML = html;
+                }
+            }
+
+            // Incidents
+            if (incs && incs.length) {
+                document.getElementById("incidentList").innerHTML = incs.slice(-30).reverse().map(i => {
+                    const c = i.color || "#f85149";
+                    const status = i.status === "open"
+                        ? `<span class="inc-badge" style="background:#4e1b1b;color:#f85149">${i.status.toUpperCase()}</span>`
+                        : `<span class="inc-badge" style="background:#1b4123;color:#3fb950">${i.status.toUpperCase()}</span>`;
+                    const model = i.model ? ` <span class="inc-model-name">${MODEL_LABELS[i.model]||i.model}</span>` : "";
+                    return `<div class="incident" style="border-left-color:${c}">
+                        ${status} <span class="inc-svc">${i.service}</span>${model}
+                        <span style="flex:1;text-align:right">peak=${i.peak_score?.toFixed(1)}</span>
+                        <span class="inc-ts">#${i.id}</span>
+                    </div>`;
+                }).join("");
+            }
+        } catch(e) {}
+        setTimeout(poll, 2000);
+    }
+
+    init();
+    poll();
+    </script>
+</body>
+</html>

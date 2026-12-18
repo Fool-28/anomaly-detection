@@ -1,0 +1,13 @@
+﻿__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.DS_Store
+.env
+*.egg-info/
+.venv/
+venv/
+models/*.joblib
+!models/.gitkeep
+results/*.csv.gz
+results/*.json
